@@ -12,7 +12,7 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<Book> Books { get; set; }
     public DbSet<Mood> Moods { get; set; }
-
+    public DbSet<Favorite> Favorites { get; set; }
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

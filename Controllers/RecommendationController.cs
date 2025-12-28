@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MyMvcProject.Data;
 using MyMvcProject.Models;
 using MyMvcProject.Services;
+using System.Security.Claims;
 
 namespace MyMvcProject.Controllers;
 
@@ -8,13 +11,17 @@ public class RecommendationController : Controller
 {
     private const string SessionKeySelectedMoods = "SelectedMoodIds";
 
+    private readonly ApplicationDbContext _context;
     private readonly IMoodCatalogProvider _moodCatalogProvider;
     private readonly IRecommendationService _recommendationService;
 
+    // TEK CONSTRUCTOR - HEPSÝNÝ BURAYA ALIYORUZ
     public RecommendationController(
+        ApplicationDbContext context,
         IMoodCatalogProvider moodCatalogProvider,
         IRecommendationService recommendationService)
     {
+        _context = context;
         _moodCatalogProvider = moodCatalogProvider;
         _recommendationService = recommendationService;
     }
@@ -73,6 +80,67 @@ public class RecommendationController : Controller
         return View("Index", vm);
     }
 
+    [HttpPost]
+    public async Task<IActionResult> AddToFavorites([FromBody] FavoriteRequest request)
+    {
+        try
+        {
+            // Zaten favorilerde mi kontrol et
+            var alreadyFavorite = await _context.Favorites
+                .AnyAsync(f => f.BookId == request.BookId);
+
+            if (alreadyFavorite)
+            {
+                return Json(new { success = false, message = "Book is already in favorites." });
+            }
+
+            var favorite = new Favorite
+            {
+                BookId = request.BookId,
+                BookTitle = request.Title,
+                BookAuthor = request.Author,
+                AddedDate = DateTime.Now
+            };
+
+            _context.Favorites.Add(favorite);
+            await _context.SaveChangesAsync();
+
+            return Json(new { success = true });
+        }
+        catch (Exception ex)
+        {
+            return Json(new { success = false, message = ex.Message });
+        }
+    }
+
+    public class FavoriteRequest
+    {
+        public string BookId { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Author { get; set; } = string.Empty;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Favorites()
+    {
+        var favorites = await _context.Favorites
+            .OrderByDescending(f => f.AddedDate)
+            .ToListAsync();
+
+        return View(favorites);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> TestBooks()
+    {
+        var books = await _context.Books.ToListAsync();
+        return Json(new
+        {
+            count = books.Count,
+            books = books.Select(b => new { b.Id, b.Title, b.Author })
+        });
+    }
+
     private RecommendationViewModel BuildViewModel(
         List<string> selectedMoodIds,
         List<SongResult>? songResults,
@@ -125,5 +193,3 @@ public class RecommendationController : Controller
         HttpContext.Session.SetString(SessionKeySelectedMoods, json);
     }
 }
-
-

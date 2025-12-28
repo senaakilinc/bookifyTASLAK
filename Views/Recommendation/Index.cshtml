@@ -95,25 +95,28 @@
                             <div class="list-group-item d-flex justify-content-between align-items-start">
                                 <div class="me-3">
                                     <div class="fw-semibold">@item.Song.Title</div>
-                                    <div class="text-muted small">@item.Song.Artist @if (!string.IsNullOrEmpty(item.Song.Genre)) { <span> • @item.Song.Genre</span> }</div>
-                                    @if (item.Song.Tags.Any())
-                                    {
-                                        <div class="small mt-1">
-                                            @foreach (var tag in item.Song.Tags)
-                                            {
-                                                <span class="badge bg-light text-secondary border me-1">@tag</span>
-                                            }
-                                        </div>
-                                    }
-                                </div>
-                                <span class="badge bg-primary-subtle text-primary-emphasis">
-                                    Score: @item.Score.ToString("0.00")
-                                </span>
+                                    <div class="text-muted small">@item.Song.Artist @if (!string.IsNullOrEmpty(item.Song.Genre)) {
+                                    <span> • @item.Song.Genre</span>
+                                }
+    </div>
+                                @if (item.Song.Tags.Any())
+                                {
+                                    <div class="small mt-1">
+                                        @foreach (var tag in item.Song.Tags)
+                                        {
+                                            <span class="badge bg-light text-secondary border me-1">@tag</span>
+                                        }
+                                    </div>
+                                }
                             </div>
-                        }
-                    </div>
-                }
-                else
+                            <span class="badge bg-primary-subtle text-primary-emphasis">
+                                Score: @item.Score.ToString("0.00")
+                            </span>
+                        </div>
+                    }
+                </div>
+                                }
+                                else
                 {
                     <div class="alert alert-secondary">
                         No songs to show yet. Select some moods and click <strong>Recommend</strong>.
@@ -130,16 +133,28 @@
                 {
                     <div class="card shadow-sm">
                         <div class="card-body">
-                            <h5 class="card-title mb-1">@Model.BookResult.Book.Title</h5>
-                            <p class="card-subtitle text-muted mb-2">@Model.BookResult.Book.Author</p>
-                            <p>
-                                <span class="badge bg-secondary">@Model.BookResult.Book.Category</span>
-                            </p>
-                            <p class="mb-0">
-                                <span class="badge bg-success-subtle text-success-emphasis">
-                                    Score: @Model.BookResult.Score.ToString("0.00")
-                                </span>
-                            </p>
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="flex-grow-1">
+                                    <h5 class="card-title mb-1">@Model.BookResult.Book.Title</h5>
+                                    <p class="card-subtitle text-muted mb-2">@Model.BookResult.Book.Author</p>
+                                    <p>
+                                        <span class="badge bg-secondary">@Model.BookResult.Book.Category</span>
+                                    </p>
+                                    <p class="mb-0">
+                                        <span class="badge bg-success-subtle text-success-emphasis">
+                                            Score: @Model.BookResult.Score.ToString("0.00")
+                                        </span>
+                                    </p>
+                                </div>
+                                <div>
+                                    <button type="button"
+                                            class="btn btn-outline-danger btn-favorite"
+                                            data-book-id="@Model.BookResult.Book.Id"
+                                            title="Add to Favorites">
+                                        <i class="bi bi-heart"></i>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 }
@@ -176,10 +191,58 @@
                 cb.addEventListener('change', updateDisabledStates);
             });
 
-            // initial state
             updateDisabledStates();
+
+            // Favorite button - Event Delegation kullan
+            document.body.addEventListener('click', async function(e) {
+                // Eğer tıklanan element favorite button veya içindeki icon ise
+                const btn = e.target.closest('.btn-favorite');
+                if (!btn) return;
+
+                e.preventDefault();
+
+                const bookId = btn.getAttribute('data-book-id');
+                const bookTitle = document.querySelector('.card-title').textContent.trim();
+                const bookAuthor = document.querySelector('.card-subtitle').textContent.trim();
+                const icon = btn.querySelector('i');
+
+                console.log('Sending:', { bookId, bookTitle, bookAuthor });
+
+                try {
+                    const response = await fetch('/Recommendation/AddToFavorites', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            bookId: bookId,
+                            title: bookTitle,
+                            author: bookAuthor
+                        })
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        console.log('Response:', data);
+
+                        if (data.success) {
+                            // Change to filled heart
+                            btn.classList.remove('btn-outline-danger');
+                            btn.classList.add('btn-danger');
+                            icon.classList.remove('bi-heart');
+                            icon.classList.add('bi-heart-fill');
+                            btn.disabled = true;
+
+                            alert('Added to favorites!');
+                        } else {
+                            alert('Failed: ' + (data.message || 'Unknown error'));
+                        }
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert('An error occurred.');
+                }
+            });
         })();
     </script>
 }
-
-

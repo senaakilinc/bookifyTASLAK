@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MyMvcProject.Data;
 using MyMvcProject.Models;
 using MyMvcProject.Services;
 
@@ -6,11 +8,16 @@ namespace MyMvcProject.Controllers;
 
 public class BookController : Controller
 {
+    private readonly ApplicationDbContext _context;
     private readonly IRecommendationService _recommendationService;
     private readonly ILogger<BookController> _logger;
 
-    public BookController(IRecommendationService recommendationService, ILogger<BookController> logger)
+    public BookController(
+        ApplicationDbContext context,
+        IRecommendationService recommendationService,
+        ILogger<BookController> logger)
     {
+        _context = context;
         _recommendationService = recommendationService;
         _logger = logger;
     }
@@ -18,12 +25,11 @@ public class BookController : Controller
     public async Task<IActionResult> Details(int id)
     {
         var book = await _recommendationService.GetBookByIdAsync(id);
-        
+
         if (book == null)
         {
             return NotFound();
         }
-
         return View(book);
     }
 
@@ -31,7 +37,7 @@ public class BookController : Controller
     public IActionResult AddToFavorites(int bookId)
     {
         var favorites = GetFavorites();
-        
+
         if (!favorites.Contains(bookId))
         {
             favorites.Add(bookId);
@@ -42,7 +48,6 @@ public class BookController : Controller
         {
             TempData["InfoMessage"] = "This book is already in your favorites.";
         }
-
         return RedirectToAction("Details", new { id = bookId });
     }
 
@@ -52,27 +57,20 @@ public class BookController : Controller
         var favorites = GetFavorites();
         favorites.Remove(bookId);
         SaveFavorites(favorites);
-        
+
         TempData["SuccessMessage"] = "Book removed from favorites.";
-        
+
         return RedirectToAction("Favorites");
     }
 
+    [HttpGet]
     public async Task<IActionResult> Favorites()
     {
-        var favoriteIds = GetFavorites();
-        var favoriteBooks = new List<Book>();
+        var favorites = await _context.Favorites
+            .OrderByDescending(f => f.AddedDate)
+            .ToListAsync();
 
-        foreach (var id in favoriteIds)
-        {
-            var book = await _recommendationService.GetBookByIdAsync(id);
-            if (book != null)
-            {
-                favoriteBooks.Add(book);
-            }
-        }
-
-        return View(favoriteBooks);
+        return View("~/Views/Recommendation/Favorites.cshtml", favorites);
     }
 
     private List<int> GetFavorites()
@@ -82,7 +80,6 @@ public class BookController : Controller
         {
             return new List<int>();
         }
-
         try
         {
             return System.Text.Json.JsonSerializer.Deserialize<List<int>>(favoritesJson) ?? new List<int>();
@@ -99,4 +96,3 @@ public class BookController : Controller
         HttpContext.Session.SetString("Favorites", favoritesJson);
     }
 }
-
